@@ -1,0 +1,61 @@
+name: North Reach playtest
+on:
+  push:
+    branches: [codex/eoa-playtest]
+    paths: ['EOA/**', '.github/workflows/eoa.yml']
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  playtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Publish only the compiled playtest, entry last
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import ftplib, os, ssl, uuid, re, hashlib
+          from pathlib import Path
+          root = Path('EOA')
+          files = sorted(p for p in root.rglob('*') if p.is_file() and p.name != 'index.html')
+          assert len(files) == 4
+          for p in files:
+              assert not p.is_symlink()
+              assert re.fullmatch(r'EOA/(BabylonJS-license\.txt|assets/(index-[\w-]+\.(js|css)|favicon-[\w-]+\.svg))', str(p))
+          files.append(root/'index.html')
+          assert not files[-1].is_symlink()
+          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=40) as ftp:
+              ftp.connect(os.environ['FTP_SERVER'])
+              ftp.login(os.environ['FTP_USERNAME'], os.environ['FTP_PASSWORD'])
+              ftp.prot_p()
+              ftp.cwd('threeohfivestudios.com')
+              def enter(name):
+                  try:
+                      ftp.cwd(name)
+                  except ftplib.error_perm as e:
+                      if not str(e).startswith('550'): raise
+                      ftp.mkd(name)
+                      ftp.cwd(name)
+              enter('EOA')
+              base = ftp.pwd()
+              assert base.endswith('/threeohfivestudios.com/EOA')
+              for p in files:
+                  ftp.cwd(base)
+                  if p.parent != root: enter('assets')
+                  temp = '.eoa-' + uuid.uuid4().hex
+                  with p.open('rb') as data: ftp.storbinary('STOR '+temp, data)
+                  digest = hashlib.sha256()
+                  ftp.retrbinary('RETR '+temp, digest.update)
+                  assert digest.digest() == hashlib.sha256(p.read_bytes()).digest()
+                  ftp.rename(temp, p.name)
+                  print('Verified', p)
+          PY
