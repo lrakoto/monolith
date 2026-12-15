@@ -811,6 +811,22 @@ Bad Bone Indices = `+_;return{skinned:!0,valid:n===0&&o===0&&_===0,report:m}}_ch
       `:`
       ${a} image = max(0.0,dot(incoming,mirrorRay));
       winterSum += energy*(0.027 + 0.34*pow(image,14.0) + 1.55*pow(image,155.0));
+      // Both lenses share a spotlight. Reconstruct their spacing at the
+      // bumper and stretch the broken highlights towards the viewer.
+      ${l} forwardLens = normalize(${n}axis${S}.xz);
+      ${a} ahead = dot(-pathToLamp.xz,forwardLens);
+      if(ahead>0.0 && ahead<5.0){
+        ${l} acrossLens = ${c}(forwardLens.y,-forwardLens.x);
+        ${a} facingLens = dot(sight,forwardLens);
+        ${a} skew = dot(sight,acrossLens)*min(ahead,1.25)*0.54;
+        ${a} sideLens = abs(dot(-pathToLamp.xz,acrossLens)-skew+(grain-.5)*.17);
+        ${a} track = (sideLens-.665)/(.145+.115*ahead);
+        ${a} streak = exp2(-track*track-.63*ahead)*smoothstep(0.0,.34,ahead)*
+          (1.0-smoothstep(3.0,5.0,ahead));
+        ${a} shine = .16+.84*smoothstep(-.35,.86,facingLens);
+        lampSheen += ${n}flux${S}.rgb*streak*shine*film*
+          (.041+.113*grain+.39*poolMask);
+      }
       `}
     }`).join(`
 `),p=this.snow?"":Tu.map(S=>`
