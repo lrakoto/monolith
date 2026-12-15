@@ -788,6 +788,16 @@ Bad Bone Indices = `+m;return{skinned:!0,valid:n===0&&o===0&&m===0,report:d}}_ch
           ${a} scatter = ${this.snow?"(.48+.65*smoothstep(.61,.84,baseColor.r))*(.75+.52*max(0.0,dot(incoming,normalW)))":"(.046+.63*smoothstep(.29,.77,baseColor.r))*(1.0-.9*poolMask)"};
           ${o} warmPool = ${n}flux${E}.rgb*${f}(.082,.064,.047)*overlap*depthFade*scatter;
           color = ${h}(color.rgb+max(${f}(0.0),${f}(1.0)-color.rgb)*warmPool,color.a);
+          ${this.snow?"":`
+          // Broken wet highlights stay anchored to the ruts as each beam
+          // sweeps across them. Leave still water to the mirror response.
+          ${a} rimWet = 4.0*poolMask*(1.0-poolMask);
+          ${a} rutWet = smoothstep(.56,.83,specularMapColor.r)*(1.0-poolMask);
+          ${a} grazingWet = smoothstep(-.85,.95,dot(axisRoad,sight));
+          ${a} fleckWet = (.22+.78*grain)*(.011*rutWet+.028*rimWet);
+          lampSheen += ${n}flux${E}.rgb*${f}(1.0,.91,.78)*film*fleckWet*
+            overlap*depthFade*(.72+1.18*grazingWet);
+          `}
         }
       }
       `}
