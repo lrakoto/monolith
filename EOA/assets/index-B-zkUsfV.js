@@ -803,7 +803,12 @@ Bad Bone Indices = `+g;return{skinned:!0,valid:n===0&&o===0&&g===0,report:m}}_ch
     float valueRock = dot(stone, vec3(0.29, 0.58, 0.13));
     float seam = smoothstep(0.39, 0.73, valueRock) * quartz;
     vec3 mineral = mix(stone * vec3(0.84, 1.03, 0.83), vec3(0.91, 0.87, 0.72), 0.53 * seam);
-    vec3 albedo = mineral * (vec3(0.62) + gravel * 0.79);
+    // Windfall's slate continues below the waterline. Break up the
+    // transition using the same refracted gravel as the surrounding bed.
+    float bankGap = length(floorPos - vec2(-62.0, 218.0)) - 31.0;
+    float shelf = 1.0 - smoothstep(1.1, 10.5, bankGap + 2.6 * (gravel.g - 0.5));
+    vec3 slate = valueRock * mix(vec3(0.47, 0.51, 0.57), vec3(0.89, 0.82, 0.76), gravel.r);
+    vec3 albedo = mix(mineral, slate, shelf) * (vec3(0.62) + gravel * 0.79);
     vec3 litBed = albedo * (vec3(0.30, 0.41, 0.44) + vec3(1.02, 0.96, 0.79) * (lambert * sunlit * concentration));
 
     // Per-channel loss on the light and view paths, in display space.
