@@ -790,7 +790,13 @@ uniform vec4 lakePose;`}}bindForSubMesh(e){e.updateFloat4("lakeClock",this.time,
       ${o} gravel=floorPt*0.235;
       ${l} bedRGB=${p("soundRock","gravel")}.rgb;
       ${l} detail=${p("soundNormal","gravel")}.rgb*2.0-${n}(1.0);
-      ${l} bedN=normalize(${n}(detail.x,detail.z,detail.y));
+      // Coarser rock faces on the surveyed shelf. Rotate the second
+      // texture basis and return its normal to the lake's XZ frame.
+      ${o} slabUV=${r}(.8*floorPt.x-.6*floorPt.y,.6*floorPt.x+.8*floorPt.y)*.071;
+      ${l} slab=${p("soundRock","slabUV")}.rgb;
+      ${l} rough=${p("soundNormal","slabUV")}.rgb*2.0-${n}(1.0);
+      ${l} facet=${n}(.8*rough.x+.6*rough.y,rough.z,.8*rough.y-.6*rough.x);
+      ${l} bedN=normalize(mix(${n}(detail.x,detail.z,detail.y),facet,.74*rockSample.g));
       ${l} sunBelow=-refract(-sunRay,${n}(0.0,1.0,0.0),0.75019);
       ${c} sunPath=drop/sunBelow.y;
       ${c} eyePath=drop*pathScale;
@@ -804,10 +810,20 @@ uniform vec4 lakePose;`}}bindForSubMesh(e){e.updateFloat4("lakeClock",this.time,
       // Pale mineral seams beneath the surface. Focus sunlight where
       // crossing wave fronts converge, before absorption and Fresnel.
       ${c} seam=smoothstep(0.42,0.69,bedRGB.g+detail.x*0.27);
-      ${l} mineral=mix(bedRGB*bedRGB,${n}(0.21,0.62,0.55)*(0.42+seam+detail.y*0.24),rockSample.g);
+      ${c} vein=smoothstep(.48,.68,slab.g+.13*seam+.08*rough.y);
+      ${l} granite=slab*slab*${n}(.73,1.0,.79)*(.65+.72*bedRGB.g);
+      ${l} crystal=granite+${n}(.22,.31,.25)*vein*(.4+.6*seam);
+      ${l} mineral=mix(bedRGB*bedRGB,crystal,rockSample.g);
+      // Trace back toward the refracted sun. Moving convergence bands
+      // cross the stones, attenuated by hull shade and both water paths.
+      ${o} entryPt=floorPt+sunBelow.xz*sunPath+wind*.63+wakeSlope*.28;
+      ${o} fronts=sin(${r}(dot(entryPt,${r}(3.9,2.1))-t*1.63,dot(entryPt,${r}(-2.3,5.1))+t*1.39));
+      ${c} fold=abs(fronts.x+fronts.y*.78+.21*sin(entryPt.y*8.1+t*2.31));
+      ${c} caustic=(1.0-smoothstep(.03,.31,fold))*smoothstep(.12,.74,drop);
       ${c} focusLine=1.0-smoothstep(0.0,0.22,abs(crinkle+ripple.y*0.31));
       ${l} chalk=bedRGB*${n}(.96,1.18,1.01)*(.63+.48*seam);
-      ${l} lithic=mix(mineral,chalk,rockSample.a)*(0.21+shade*incident*(1.54+crinkle*0.21+(rockSample.g+rockSample.a)*focusLine*1.32));
+      ${c} beam=mix(1.54+crinkle*.21+rockSample.a*focusLine*1.32,1.38+caustic*2.6,rockSample.g);
+      ${l} lithic=mix(mineral,chalk,rockSample.a)*(.21+shade*incident*beam);
       ${l} deep=sqrt(max(${n}(0.0),lithic*transmission+${n}(0.001,0.012,0.017)*(${n}(1.0)-transmission)));
       ${c} fres=0.033+0.85*pow(1.0-facing,5.0);
       ${l} reflected=mix(deep,shoreColor,fres);
