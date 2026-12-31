@@ -1766,7 +1766,11 @@ uniform vec4 starBeacon;`}}bindForSubMesh(e){const[t,i]=this.signals;e.updateFlo
       ${a} seconds=${n}flow.x;
       ${sF(i)}
       ${o} deltaWake=(point-${n}flow.yz)/${n}flow.w;
-      ${o} historyUV=deltaWake+${l}(${.5+.5/Fa});
+      // Wind shears the drifting wash in world metres, independent of
+      // camera orbit and the moving origin of the wake texture.
+      ${o} eddy=${l}(sin(point.y*3.7+point.x*2.3+seconds*.81+1.7*sin(crossSea)),
+        sin(point.x*5.6-point.y*3.9-seconds*.67+1.6*sin(curl+point.y*1.1)));
+      ${o} historyUV=deltaWake+(.054*eddy+tilt*2.1)/${n}flow.w+${l}(${.5+.5/Fa});
       ${a} edgeWake=1.0-smoothstep(.41,.49,max(abs(deltaWake.x),abs(deltaWake.y)));
       ${i?"let":"vec3"} history=(${i?"textureSample(riverWake,riverWakeSampler,historyUV)":"texture2D(riverWake,historyUV)"}.rgb-${c}(128.0/255.0,128.0/255.0,0.0))*edgeWake;
       ${o} lean=normalW.xz*.51+tilt*1.65+history.xy*.85;
@@ -1798,7 +1802,11 @@ uniform vec4 starBeacon;`}}bindForSubMesh(e){const[t,i]=this.signals;e.updateFlo
       ${i?"let":"vec4"} gravel=${i?"textureSample(riverBed,riverBedSampler,bedUV)":"texture2D(riverBed,bedUV)"};
       ${a} transmit=gravel.a*smoothstep(.04,.78,viewDirectionW.y)*(1.0-.46*crest);
       ${i?"let":"vec3"} wetStone=gravel.rgb*(${c}(.26)+color.rgb*2.2);
-      ${a} bubbles=clamp(1.37*history.z+.96*length(history.xy),0.0,1.0);
+      // Fragment the thin edges, keeping a continuous aerated core.
+      ${a} froth=1.37*history.z+.96*length(history.xy);
+      ${a} churn=sin(dot(point,${l}(10.8,7.1))+eddy.x*2.9+eddy.y*2.2+seconds);
+      ${a} laceWake=smoothstep(-.62,.79,.62*churn+.71*eddy.y-.42*eddy.x);
+      ${a} bubbles=clamp(froth*mix(.30+1.16*laceWake,1.0,smoothstep(.48,1.1,froth)),0.0,1.0);
       ${i?"let":"vec3"} waterTone=mix(color.rgb,wetStone,transmit)+glints;
       #ifdef REFLECTION
         ${o} uvBank=${l}(vReflectionUVW.x/vReflectionUVW.z,1.0-vReflectionUVW.y/vReflectionUVW.z);
