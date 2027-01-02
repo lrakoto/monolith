@@ -7,6 +7,43 @@
   <meta name="theme-color" content="#080f13">
   <title>North Reach · EOA</title>
   <link rel="icon" href="/EOA/assets/favicon-CBddYPlk.svg">
+  <script>
+    // Install before the bundled module, including cached failures.
+    (() => {
+      let failed = false;
+      function moduleError(event) {
+        if (!(event.target instanceof HTMLScriptElement) || event.target.type !== 'module') return;
+        failed = true;
+        showDelay();
+      }
+      function showDelay() {
+        const retry = document.getElementById('retry-download');
+        const progress = document.getElementById('startup');
+        if (!retry || progress.hasAttribute('value')) return;
+        document.getElementById('stage').textContent = failed
+          ? 'Download failed. Check your connection and retry.'
+          : 'Still loading North Reach… You can wait or retry.';
+        progress.hidden = failed;
+        retry.hidden = false;
+      }
+      window.addEventListener('error', moduleError, true);
+      document.addEventListener('readystatechange', function ready() {
+        if (document.readyState !== 'interactive') return;
+        document.removeEventListener('readystatechange', ready);
+        const retry = document.getElementById('retry-download');
+        retry.onclick = () => location.reload();
+        const timer = setTimeout(showDelay, 10000);
+        if (failed) showDelay();
+        const started = new MutationObserver(() => {
+          clearTimeout(timer);
+          window.removeEventListener('error', moduleError, true);
+          retry.hidden = true;
+          started.disconnect();
+        });
+        started.observe(document.getElementById('startup'), {attributeFilter: ['value']});
+      });
+    })();
+  </script>
   <script type="module" crossorigin src="/EOA/assets/index-CIHPmf0o.js"></script>
   <link rel="stylesheet" crossorigin href="/EOA/assets/index-ClGV8eu0.css">
 </head>
@@ -14,9 +51,10 @@
   <canvas id="game" tabindex="0" aria-label="North Reach"></canvas>
   <section id="boot" class="boot" role="status">
     <strong class="boot-mark">EOA</strong>
-    <progress id="startup" aria-labelledby="stage" max="6" style="accent-color:#86dbcf;width:min(60vw,16rem)"></progress>
+    <progress id="startup" aria-labelledby="stage" max="6" style="justify-self:center;accent-color:#86dbcf;width:min(60vw,16rem)"></progress>
     <p id="stage">Loading North Reach…</p>
     <p>Touch or keyboard · Walk to the car to begin</p>
+    <button id="retry-download" hidden style="justify-self:center;min-height:44px;padding:0 24px;border:1px solid #86dbcf;border-radius:24px;background:#102b30;color:#ddfff9">Retry download</button>
     <a href="?renderer=webgl" hidden>Try WebGL2</a>
   </section>
 </body>
