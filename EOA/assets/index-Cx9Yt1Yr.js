@@ -1592,7 +1592,15 @@ var treadField: texture_2d<f32>;
     // sunlit edges and let the mirror dominate at shallow viewing angles.
     vec3 silt = valueRock * mix(vec3(.29,.32,.36), vec3(.59,.58,.56), gravel.r);
     vec3 albedo = mix(mix(mineral, slate, shelf), silt, shelter * .88) * (vec3(0.62) + gravel * 0.79);
-    vec3 litBed = albedo * (vec3(0.30, 0.41, 0.44) + vec3(1.02, 0.96, 0.79) * (lambert * sunlit * concentration));
+    // Fine sediment settles between exposed ridges. Sample a stationary
+    // field along the bed so the deposits stay put when the boat turns.
+    vec2 driftUV = vec2(dot(floorPos, vec2(.022,.011)), dot(floorPos, vec2(-.031,.062)));
+    vec3 deposits = @foam(driftUV).rgb;
+    float hollows = smoothstep(.35,.64,.68*deposits.g + .32*deposits.r + .16*(.5-gravel.g));
+    float coverBed = hollows * smoothstep(.32,1.65,water) * (1.0-.91*seam) * (1.0-.88*shelter);
+    vec3 sediment = vec3(.135,.149,.138) * (.72+.56*gravel.r);
+    vec3 bedColor = mix(albedo, sediment, .84*coverBed);
+    vec3 litBed = bedColor * (vec3(0.30, 0.41, 0.44) + vec3(1.02, 0.96, 0.79) * (lambert * sunlit * concentration));
 
     // Per-channel loss on the light and view paths, in display space.
     float travel = water * (1.0 / max(0.48, -ray.y) - 1.0 / lightRay.y);
